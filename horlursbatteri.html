@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hörlursbatteri</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #2563eb;
+      --good: #16a34a;
+      --warn: #f59e0b;
+      --bad: #dc2626;
+      --shadow: 0 10px 30px rgba(17, 24, 39, 0.08);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .hero, .panel, .device, .log {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .hero {
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 40px);
+      line-height: 1.05;
+    }
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+    .panel {
+      padding: 18px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 16px;
+      font: inherit;
+      cursor: pointer;
+      transition: transform .12s ease, opacity .12s ease, background .12s ease;
+    }
+    button:active { transform: translateY(1px); }
+    button.primary {
+      background: var(--accent);
+      color: white;
+      font-weight: 700;
+    }
+    button.secondary {
+      background: #e5e7eb;
+      color: #111827;
+    }
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+    .status {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .status strong { color: var(--text); }
+    .device-list {
+      display: grid;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .device {
+      padding: 16px;
+    }
+    .device-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+    .device-name {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .bar {
+      width: 100%;
+      height: 18px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 8px;
+    }
+    .fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #22c55e, #16a34a);
+      transition: width .25s ease;
+    }
+    .pct {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .hint, .log {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .log {
+      padding: 14px 16px;
+      white-space: pre-wrap;
+    }
+    .tiny {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .error {
+      color: var(--bad);
+      font-weight: 600;
+    }
+    .success {
+      color: var(--good);
+      font-weight: 600;
+    }
+    .warn {
+      color: var(--warn);
+      font-weight: 600;
+    }
+    code {
+      background: #f3f4f6;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>Hörlursbatteri</h1>
+      <p class="sub">
+        Tryck på <strong>Connecta Bluetooth</strong>, välj hörlurarna i listan och se batterinivån direkt här.
+        Fungerar i Chrome via Web Bluetooth när sidan körs i en säker kontext.
+      </p>
+    </section>
+
+    <section class="panel">
+      <div class="controls">
+        <button id="connectBtn" class="primary">Connecta Bluetooth</button>
+        <button id="refreshBtn" class="secondary" disabled>Uppdatera</button>
+        <button id="disconnectBtn" class="secondary" disabled>Koppla från</button>
+      </div>
+
+      <div class="status" id="supportBox">
+        <div><strong>Status:</strong> <span id="statusText">Redo</span></div>
+        <div><strong>Tips:</strong> Hörlurar måste stödja standardtjänsten <code>battery_service</code> för att batteriet ska kunna läsas. Alla modeller gör inte det.</div>
+        <div id="secureNote"></div>
+      </div>
+
+      <div id="deviceList" class="device-list"></div>
+      <div id="log" class="log" aria-live="polite">Väntar på att du ska välja en enhet…</div>
+      <div class="tiny">Om du vill skicka den till en kompis: lägg den här filen på en enkel statisk sajt med HTTPS eller kör den via localhost.</div>
+    </section>
+  </div>
+
+  <script>
+    const BATTERY_SERVICE = 'battery_service';
+    const BATTERY_LEVEL = 'battery_level';
+
+    const connectBtn = document.getElementById('connectBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+    const statusText = document.getElementById('statusText');
+    const logEl = document.getElementById('log');
+    const deviceList = document.getElementById('deviceList');
+    const secureNote = document.getElementById('secureNote');
+
+    let currentDevice = null;
+    let activeCharacteristics = [];
+
+    function log(message, type = '') {
+      logEl.innerHTML = type ? `<span class="${type}">${message}</span>` : message;
+    }
+
+    function setStatus(message) {
+      statusText.textContent = message;
+    }
+
+    function setButtons(connected) {
+      refreshBtn.disabled = !connected;
+      disconnectBtn.disabled = !connected;
+    }
+
+    function levelLabel(value) {
+      if (value >= 80) return 'Bra';
+      if (value >= 30) return 'Medel';
+      return 'Låg';
+    }
+
+    function colorForLevel(value) {
+      if (value >= 30) return 'linear-gradient(90deg, #22c55e, #16a34a)';
+      if (value >= 15) return 'linear-gradient(90deg, #f59e0b, #d97706)';
+      return 'linear-gradient(90deg, #ef4444, #dc2626)';
+    }
+
+    function renderDeviceCards(levels) {
+      deviceList.innerHTML = '';
+      if (!levels.length) {
+        deviceList.innerHTML = '<div class="hint">Inga batterivärden hittades ännu.</div>';
+        return;
+      }
+
+      levels.forEach((item, index) => {
+        const card = document.createElement('article');
+        card.className = 'device';
+
+        const title = document.createElement('div');
+        title.className = 'device-top';
+
+        const name = document.createElement('div');
+        name.className = 'device-name';
+        name.textContent = item.label || `Batteri ${index + 1}`;
+
+        const pill = document.createElement('div');
+        pill.className = 'pill';
+        pill.textContent = levelLabel(item.value);
+
+        title.appendChild(name);
+        title.appendChild(pill);
+
+        const pct = document.createElement('div');
+        pct.className = 'pct';
+        pct.textContent = `${item.value}%`;
+
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+
+        const fill = document.createElement('div');
+        fill.className = 'fill';
+        fill.style.width = `${item.value}%`;
+        fill.style.background = colorForLevel(item.value);
+
+        bar.appendChild(fill);
+
+        const meta = document.createElement('div');
+        meta.className = 'hint';
+        meta.textContent = item.note || 'Läst via Bluetooth Battery Service';
+
+        card.appendChild(title);
+        card.appendChild(pct);
+        card.appendChild(bar);
+        card.appendChild(meta);
+
+        deviceList.appendChild(card);
+      });
+    }
+
+    async function readBatteryCharacteristic(characteristic, fallbackLabel) {
+      const value = await characteristic.readValue();
+      const percent = value.getUint8(0);
+      return {
+        label: fallbackLabel,
+        value: Math.max(0, Math.min(100, percent)),
+        note: characteristic.properties.notify ? 'Uppdateras automatiskt när hörlurarna skickar ändringar.' : 'Visas med en enkel läsning.'
+      };
+    }
+
+    async function subscribe(characteristic) {
+      if (!characteristic.properties.notify) return;
+      await characteristic.startNotifications();
+      characteristic.addEventListener('characteristicvaluechanged', async () => {
+        try {
+          await refreshAll(false);
+        } catch (err) {
+          console.error(err);
+        }
+      });
+      activeCharacteristics.push(characteristic);
+    }
+
+    async function refreshAll(showMessage = true) {
+      if (!currentDevice || !currentDevice.gatt.connected) {
+        setStatus('Inte ansluten');
+        setButtons(false);
+        if (showMessage) log('Ingen anslutning just nu.', 'warn');
+        return;
+      }
+
+      try {
+        const server = currentDevice.gatt;
+        const service = await server.getPrimaryService(BATTERY_SERVICE);
+        const characteristics = await service.getCharacteristics(BATTERY_LEVEL);
+
+        if (!characteristics.length) {
+          deviceList.innerHTML = '';
+          log('Den här enheten exponerar ingen Battery Level-karaktäristik.', 'warn');
+          setStatus('Ansluten, men inget batteri hittades');
+          return;
+        }
+
+        const levels = [];
+        activeCharacteristics = [];
+
+        for (let i = 0; i < characteristics.length; i++) {
+          const c = characteristics[i];
+          const result = await readBatteryCharacteristic(c, characteristics.length > 1 ? `Batteri ${i + 1}` : currentDevice.name || 'Hörlurar');
+          levels.push(result);
+          await subscribe(c);
+        }
+
+        renderDeviceCards(levels);
+        setStatus(`Ansluten till ${currentDevice.name || 'Bluetooth-enhet'}`);
+        setButtons(true);
+        if (showMessage) log('Batterinivån är uppdaterad.', 'success');
+      } catch (err) {
+        console.error(err);
+        log('Kunde inte läsa batteriet. Hörlurarna kanske inte stödjer standard Battery Service, eller så kräver de en annan app.', 'error');
+      }
+    }
+
+    async function connect() {
+      if (!navigator.bluetooth) {
+        log('Web Bluetooth stöds inte i den här webbläsaren.', 'error');
+        return;
+      }
+
+      try {
+        setStatus('Öppnar enhetsväljaren…');
+        log('Välj dina hörlurar i popup-fönstret.', '');
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [BATTERY_SERVICE]
+        });
+
+        currentDevice = device;
+        currentDevice.addEventListener('gattserverdisconnected', () => {
+          setStatus('Frånkopplad');
+          setButtons(false);
+          deviceList.innerHTML = '';
+          log('Enheten kopplades från.', 'warn');
+        });
+
+        setStatus(`Ansluter till ${device.name || 'enhet'}…`);
+        const server = await device.gatt.connect();
+        await refreshAll(true);
+      } catch (err) {
+        console.error(err);
+        if (String(err).includes('cancel')) {
+          log('Du avbröt valet av enhet.', 'warn');
+          setStatus('Redo');
+          return;
+        }
+        log('Kunde inte ansluta. Testa att hålla hörlurarna nära och välja rätt enhet i listan.', 'error');
+        setStatus('Redo');
+      }
+    }
+
+    async function disconnect() {
+      try {
+        if (currentDevice && currentDevice.gatt.connected) {
+          currentDevice.gatt.disconnect();
+        }
+      } finally {
+        currentDevice = null;
+        activeCharacteristics = [];
+        setButtons(false);
+        deviceList.innerHTML = '';
+        setStatus('Redo');
+        log('Frånkopplad.', 'warn');
+      }
+    }
+
+    connectBtn.addEventListener('click', connect);
+    refreshBtn.addEventListener('click', () => refreshAll(true));
+    disconnectBtn.addEventListener('click', disconnect);
+
+    (async () => {
+      const secure = window.isSecureContext;
+      const localhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      if (!secure) {
+        secureNote.innerHTML = '<span class="error">Den här sidan körs inte i en säker kontext.</span> Web Bluetooth behöver HTTPS eller localhost för att fungera.';
+      } else if (localhost) {
+        secureNote.innerHTML = '<span class="success">Du kör via localhost.</span> Det brukar fungera bra för Web Bluetooth i Chrome.';
+      } else {
+        secureNote.innerHTML = '<span class="success">Säker kontext upptäckt.</span> Web Bluetooth bör fungera i Chrome om användaren godkänner anslutningen.';
+      }
+
+      if (!navigator.bluetooth) {
+        setStatus('Web Bluetooth saknas');
+        log('Chrome/den här miljön saknar Web Bluetooth. Testa i Chrome på dator eller Android.', 'error');
+        connectBtn.disabled = true;
+        return;
+      }
+
+      try {
+        const available = await navigator.bluetooth.getAvailability?.();
+        if (available === false) {
+          log('Bluetooth verkar vara avstängt eller inte tillgängligt just nu.', 'warn');
+        }
+      } catch (_) {}
+
+      setStatus('Redo');
+    })();
+  </script>
+</body>
+</html>
